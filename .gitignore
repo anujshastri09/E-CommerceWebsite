@@ -1,0 +1,9 @@
+# Backend virtual environment
+backend/.venv/
+__pycache__/
+*.pyc
+*.sqlite3
+
+# Node modules or temp files (agar ho)
+node_modules/
+.DS_Store

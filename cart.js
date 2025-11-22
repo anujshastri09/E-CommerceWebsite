@@ -1,143 +1,96 @@
 console.clear();
 
-if(document.cookie.indexOf(',counter=')>=0)
-{
-    let counter = document.cookie.split(',')[1].split('=')[1]
-    document.getElementById("badge").innerHTML = counter
+const API_BASE_URL = "http://localhost:8000";
+
+// ------------------- COOKIE HANDLING -------------------
+
+function getCartIDs() {
+    if (document.cookie.indexOf("orderId=") === -1) return [];
+
+    const raw = document.cookie.split(",")[0].replace("orderId=", "").trim();
+    if (!raw) return [];
+
+    return raw.split(" ");
 }
 
-
-let cartContainer = document.getElementById('cartContainer')
-
-let boxContainerDiv = document.createElement('div')
-boxContainerDiv.id = 'boxContainer'
-
-// DYNAMIC CODE TO SHOW THE SELECTED ITEMS IN YOUR CART
-function dynamicCartSection(ob,itemCounter)
-{
-    let boxDiv = document.createElement('div')
-    boxDiv.id = 'box'
-    boxContainerDiv.appendChild(boxDiv)
-
-    let boxImg = document.createElement('img')
-    boxImg.src = ob.preview
-    boxDiv.appendChild(boxImg)
-
-    let boxh3 = document.createElement('h3')
-    let h3Text = document.createTextNode(ob.name + ' × ' + itemCounter)
-    // let h3Text = document.createTextNode(ob.name)
-    boxh3.appendChild(h3Text)
-    boxDiv.appendChild(boxh3)
-
-    let boxh4 = document.createElement('h4')
-    let h4Text = document.createTextNode('Amount: Rs' + ob.price)
-    boxh4.appendChild(h4Text)
-    boxDiv.appendChild(boxh4)
-
-    // console.log(boxContainerDiv);
-
-    buttonLink.appendChild(buttonText)
-    cartContainer.appendChild(boxContainerDiv)
-    cartContainer.appendChild(totalContainerDiv)
-    // let cartMain = document.createElement('div')
-    // cartmain.id = 'cartMainContainer'
-    // cartMain.appendChild(totalContainerDiv)
-
-    return cartContainer
+function getCartCounter() {
+    if (document.cookie.indexOf("counter=") === -1) return 0;
+    return Number(document.cookie.split(",")[1].split("=")[1]);
 }
 
-let totalContainerDiv = document.createElement('div')
-totalContainerDiv.id = 'totalContainer'
+// ------------------- DYNAMIC CART ITEM -------------------
 
-let totalDiv = document.createElement('div')
-totalDiv.id = 'total'
-totalContainerDiv.appendChild(totalDiv)
+function dynamicCartSection(product, quantity) {
+    const cartContainer = document.getElementById('cartContainer');
 
-let totalh2 = document.createElement('h2')
-let h2Text = document.createTextNode('Total Amount')
-totalh2.appendChild(h2Text)
-totalDiv.appendChild(totalh2)
+    let boxDiv = document.createElement('div');
+    boxDiv.id = 'box';
 
-// TO UPDATE THE TOTAL AMOUNT
-function amountUpdate(amount)
-{
-    let totalh4 = document.createElement('h4')
-    // let totalh4Text = document.createTextNode(amount)
-    let totalh4Text = document.createTextNode('Amount: Rs ' + amount)
-    totalh4Text.id = 'toth4'
-    totalh4.appendChild(totalh4Text)
-    totalDiv.appendChild(totalh4)
-    totalDiv.appendChild(buttonDiv)
-    console.log(totalh4);
+    let img = document.createElement('img');
+    img.src = product.image || product.preview;
+    boxDiv.appendChild(img);
+
+    let h3 = document.createElement('h3');
+    h3.innerText = product.title || product.name + ' × ' + quantity;
+    boxDiv.appendChild(h3);
+
+    let h4 = document.createElement('h4');
+    h4.innerText = 'Amount: Rs ' + (product.price * quantity);
+    boxDiv.appendChild(h4);
+
+    cartContainer.appendChild(boxDiv);
 }
 
+// ------------------- TOTAL AMOUNT -------------------
 
-let buttonDiv = document.createElement('div')
-buttonDiv.id = 'button'
-totalDiv.appendChild(buttonDiv)
+function updateTotal(total) {
+    const totalContainer = document.getElementById('totalAmount');
+    totalContainer.innerText = 'Total Amount: Rs ' + total;
+}
 
-let buttonTag = document.createElement('button')
-buttonDiv.appendChild(buttonTag)
+// ------------------- LOAD CART -------------------
 
-let buttonLink = document.createElement('a')
-buttonLink.href = '/orderPlaced.html?'
-buttonTag.appendChild(buttonLink)
+async function loadCart() {
+    const ids = getCartIDs();
+    const counter = getCartCounter();
+    const cartContainer = document.getElementById('cartContainer');
 
-buttonText = document.createTextNode('Place Order')
-buttonTag.onclick = function()
-{
-    console.log("clicked")
-}  
-//dynamicCartSection()
-// console.log(dynamicCartSection());
+    cartContainer.innerHTML = ""; // clear old items
+    let total = 0;
 
-// BACKEND CALL
-let httpRequest = new XMLHttpRequest()
-let totalAmount = 0
-httpRequest.onreadystatechange = function()
-{
-    if(this.readyState === 4)
-    {
-        if(this.status == 200)
-        {
-            // console.log('call successful');
-            contentTitle = JSON.parse(this.responseText)
+    if (ids.length === 0) {
+        cartContainer.innerHTML = "<h2>Your cart is empty!</h2>";
+        updateTotal(0);
+        return;
+    }
 
-            let counter = Number(document.cookie.split(',')[1].split('=')[1])
-            document.getElementById("totalItem").innerHTML = ('Total Items: ' + counter)
+    // Count quantity of each unique product
+    const quantityMap = {};
+    ids.forEach(id => {
+        quantityMap[id] = (quantityMap[id] || 0) + 1;
+    });
 
-            let item = document.cookie.split(',')[0].split('=')[1].split(" ")
-            console.log(counter)
-            console.log(item)
+    for (let id in quantityMap) {
+        try {
+            const res = await fetch(`${API_BASE_URL}/products/${id}`);
+            const product = await res.json();
 
-            let i;
-            let totalAmount = 0
-            for(i=0; i<counter; i++)
-            {
-                let itemCounter = 1
-                for(let j = i+1; j<counter; j++)
-                {   
-                    if(Number(item[j]) == Number(item[i]))
-                    {
-                        itemCounter +=1;
-                    }
-                }
-                totalAmount += Number(contentTitle[item[i]-1].price) * itemCounter
-                dynamicCartSection(contentTitle[item[i]-1],itemCounter)
-                i += (itemCounter-1)
-            }
-            amountUpdate(totalAmount)
+            dynamicCartSection(product, quantityMap[id]);
+            total += product.price * quantityMap[id];
+
+        } catch (err) {
+            console.log("Error fetching product", id, err);
         }
     }
-        else
-        {
-            console.log('call failed!');
-        }
+
+    updateTotal(total);
 }
 
-httpRequest.open('GET', 'https://5d76bf96515d1a0014085cf9.mockapi.io/product', true)
-httpRequest.send()
+loadCart();
 
+// ------------------- PLACE ORDER BUTTON -------------------
 
-
-
+document.getElementById('placeOrderBtn')?.addEventListener('click', () => {
+    document.cookie = "orderId=,counter=0"; // reset cart
+    window.location.href = "/orderPlaced.html";
+});
